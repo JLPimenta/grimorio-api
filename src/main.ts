@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import {AppModule} from './app.module';
 import {CsrfGuard} from "./modules/auth/guards/csrf.guard";
 import {AllExceptionsFilter} from "./shared/filters/http-exception.filter";
+import {getAllowedOrigins} from "./shared/utils/native-origin";
 
 async function bootstrap() {
     const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -20,7 +21,7 @@ async function bootstrap() {
     }
 
     app.enableCors({
-        origin: process.env.FRONTEND_URL,
+        origin: getAllowedOrigins(frontendUrl),
         methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
         allowedHeaders: ['Content-Type', 'Authorization', 'x-csrf-token', 'x-xsrf-token'],
         credentials: true,
