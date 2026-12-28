@@ -1,4 +1,5 @@
 import {Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, Put, Patch, Req, Res, UseGuards} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
 import type {Response, Request} from 'express';
 import {AuthCookieService} from './auth-cookie.service';
 import {Throttle, ThrottlerGuard} from '@nestjs/throttler';
@@ -16,6 +17,7 @@ import {UpdateUserDto} from '../user/dto/update-user.dto';
 import {ChangePasswordDto} from '../user/dto/change-password.dto';
 import {UpdatePreferencesDto} from './dto/update-preferences.dto';
 import {UserRecord} from '../../database/schema';
+import {getNativeAppOrigin} from '../../shared/utils/native-origin';
 
 interface AuthRequest extends Request {
     user: UserRecord;
@@ -28,7 +30,21 @@ export class AuthController {
         private readonly authService: AuthService,
         private readonly userService: UserService,
         private readonly authCookieService: AuthCookieService,
+        private readonly config: ConfigService,
     ) {
+    }
+
+    /**
+     * O site recebe a sessão em cookie HttpOnly. O app iOS não pode depender de
+     * cookies, que o WebKit trata como de terceiros: ele recebe o token, guarda no
+     * Keychain e o envia em `Authorization`.
+     */
+    private openSession(req: Request, res: Response, result: {user: unknown; token: string}) {
+        const nativeOrigin = getNativeAppOrigin(this.config.get<string>('FRONTEND_URL'));
+        if (nativeOrigin && req.headers.origin === nativeOrigin) return result;
+
+        this.authCookieService.setAuthCookies(res, result.token);
+        return {user: result.user};
     }
 
     @Post('register')
@@ -40,19 +56,17 @@ export class AuthController {
     @Post('login')
     @HttpCode(HttpStatus.OK)
     @Throttle({ default: { limit: 5, ttl: 60000 } })
-    async login(@Body() dto: LoginDto, @Res({passthrough: true}) res: Response) {
+    async login(@Body() dto: LoginDto, @Req() req: Request, @Res({passthrough: true}) res: Response) {
         const result = await this.authService.login(dto);
-        this.authCookieService.setAuthCookies(res, result.token);
-        return {user: result.user};
+        return this.openSession(req, res, result);
     }
 
     @Post('google')
     @HttpCode(HttpStatus.OK)
     @Throttle({ default: { limit: 5, ttl: 60000 } })
-    async loginWithGoogle(@Body() dto: GoogleAuthDto, @Res({passthrough: true}) res: Response) {
+    async loginWithGoogle(@Body() dto: GoogleAuthDto, @Req() req: Request, @Res({passthrough: true}) res: Response) {
         const result = await this.authService.loginWithGoogle(dto.credential, dto.acceptTerms, dto.nonce);
-        this.authCookieService.setAuthCookies(res, result.token);
-        return {user: result.user};
+        return this.openSession(req, res, result);
     }
 
     @Post('logout')
