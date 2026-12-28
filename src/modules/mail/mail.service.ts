@@ -52,6 +52,16 @@ export class MailService {
         });
     }
 
+    // ─── Tentativa de cadastro com email já usado ─────────────────
+
+    async sendAccountExists(to: string): Promise<void> {
+        await this.send({
+            to,
+            subject: 'Você já tem uma conta — Grimório',
+            html: this.templateAccountExists(),
+        });
+    }
+
     // ─── Reset de senha ───────────────────────────────────────────
 
     async sendPasswordReset(
@@ -159,6 +169,24 @@ export class MailService {
       </p>`;
 
         return this.templateBase('Confirme seu email', content);
+    }
+
+    private templateAccountExists(): string {
+        const content = `
+      <h2 style="margin:0 0 16px;color:#CEC4B2;font-size:20px;font-weight:600;">
+        Você já tem uma conta
+      </h2>
+      <p style="margin:0 0 12px;color:#7A7260;font-size:15px;line-height:1.7;">
+        Alguém tentou criar uma conta no Grimório com este email, mas ele já está cadastrado.
+        Nada foi alterado.
+      </p>
+      <p style="margin:0 0 12px;color:#7A7260;font-size:15px;line-height:1.7;">
+        Se foi você, <a href="${this.frontendUrl}/login" style="color:#DAA520;">entre na sua conta</a>.
+        Se não lembra da senha, ou não foi você quem criou a conta,
+        <a href="${this.frontendUrl}/forgot-password" style="color:#DAA520;">redefina a senha</a>.
+      </p>`;
+
+        return this.templateBase('Você já tem uma conta', content);
     }
 
     private templatePasswordReset(name: string, link: string): string {

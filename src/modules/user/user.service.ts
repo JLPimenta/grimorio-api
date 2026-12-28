@@ -1,5 +1,4 @@
 import {
-    ConflictException,
     forwardRef,
     Inject,
     Injectable,
@@ -7,13 +6,21 @@ import {
     UnauthorizedException
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import {randomBytes} from 'crypto';
 import {UserRepository} from './user.repository';
 import {UpdateUserDto} from './dto/update-user.dto';
 import {ChangePasswordDto} from './dto/change-password.dto';
-import {UserRecord} from '../../database/schema';
+import {NewUserRecord, UserRecord} from '../../database/schema';
 import {CharacterService} from "../character/character.service";
 
 const SALT_ROUNDS = 12;
+const dummyHash = bcrypt.hash(randomBytes(16).toString('hex'), SALT_ROUNDS);
+
+/** Violação de UNIQUE no Postgres (o drizzle guarda o erro original em `cause`). */
+function isUniqueViolation(err: unknown): boolean {
+    const e = err as { code?: string; cause?: { code?: string } } | null;
+    return (e?.cause?.code ?? e?.code) === '23505';
+}
 
 @Injectable()
 export class UserService {
@@ -49,24 +56,29 @@ export class UserService {
         return this.repo.findByGoogleId(googleId);
     }
 
-    async emailExists(email: string): Promise<boolean> {
-        const user = await this.repo.findByEmail(email);
-        return !!user;
-    }
-
-    async createWithPassword(name: string, email: string, password: string, emailConfirmToken: string): Promise<UserRecord> {
-        const exists = await this.emailExists(email);
-        if (exists) throw new ConflictException('Este email já está em uso');
-
+    /**
+     * Cria a conta, ou devolve null se o email já tiver uma.
+     * O hash roda nos dois casos: sem ele, o tempo de resposta revelaria
+     * quais emails estão cadastrados.
+     */
+    async createWithPassword(name: string, email: string, password: string, emailConfirmToken: string): Promise<UserRecord | null> {
         const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-        return this.repo.create({
-            name,
-            email: email.toLowerCase(),
-            passwordHash,
-            emailVerified: false,
-            emailConfirmToken,
-        });
+        if (await this.repo.findByEmail(email)) return null;
+
+        try {
+            return await this.repo.create({
+                name,
+                email: email.toLowerCase(),
+                passwordHash,
+                emailVerified: false,
+                emailConfirmToken,
+            });
+        } catch (err) {
+            // Dois cadastros simultâneos com o mesmo email: o segundo cai aqui.
+            if (isUniqueViolation(err)) return null;
+            throw err;
+        }
     }
 
     async createWithGoogle(name: string, email: string, googleId: string, avatarUrl?: string): Promise<UserRecord> {
@@ -79,9 +91,10 @@ export class UserService {
         });
     }
 
-    async validatePassword(user: UserRecord, password: string): Promise<boolean> {
-        if (!user.passwordHash) return false;
-        return bcrypt.compare(password, user.passwordHash);
+    /** Sem conta ou sem senha, compara com um hash fictício para manter o tempo de resposta. */
+    async validatePassword(user: UserRecord | null, password: string): Promise<boolean> {
+        const matches = await bcrypt.compare(password, user?.passwordHash ?? await dummyHash);
+        return matches && !!user?.passwordHash;
     }
 
     async updateProfile(id: string, dto: UpdateUserDto): Promise<UserRecord> {
@@ -161,6 +174,11 @@ export class UserService {
             passwordHash,
             passwordResetToken: null,
             passwordResetExpiry: null,
+            // O link chegou pela caixa de entrada: isso também confirma o email.
+            emailVerified: true,
+            emailConfirmToken: null,
+            // Quem recupera a conta por email derruba as sessões de terceiros.
+            tokenVersion: user.tokenVersion + 1,
         });
     }
 
@@ -172,7 +190,29 @@ export class UserService {
         ])
     }
 
-    async linkGoogleAccount(id: string, googleId: string, avatarUrl?: string): Promise<UserRecord> {
-        return this.repo.update(id, {googleId, avatarUrl});
+    async linkGoogleAccount(user: UserRecord, googleId: string, avatarUrl?: string): Promise<UserRecord> {
+        return this.repo.update(user.id, {googleId, avatarUrl, ...this.claimUnverified(user)});
+    }
+
+    /** Conta já vinculada ao Google, mas que nunca teve o email confirmado. */
+    async claimUnverifiedAccount(user: UserRecord): Promise<UserRecord> {
+        return this.repo.update(user.id, this.claimUnverified(user));
+    }
+
+    /**
+     * Sem confirmação de email, a senha da conta pode ser de outra pessoa que
+     * se cadastrou com este endereço. Quando o Google prova quem é o dono,
+     * essa senha, os links pendentes e as sessões abertas deixam de valer.
+     */
+    private claimUnverified(user: UserRecord): Partial<NewUserRecord> {
+        if (user.emailVerified) return {};
+        return {
+            emailVerified: true,
+            passwordHash: null,
+            emailConfirmToken: null,
+            passwordResetToken: null,
+            passwordResetExpiry: null,
+            tokenVersion: user.tokenVersion + 1,
+        };
     }
 }

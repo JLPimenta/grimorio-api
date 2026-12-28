@@ -81,6 +81,8 @@ export const users = pgTable('users', {
     avatarUrl:     varchar('avatar_url', { length: 500 }),
     googleId:      varchar('google_id', { length: 255 }).unique(),
     emailVerified: boolean('email_verified').default(false).notNull(),
+    /** Incrementar invalida todas as sessões (JWT) já emitidas para o usuário. */
+    tokenVersion:  integer('token_version').default(0).notNull(),
     preferences:    jsonb('preferences').notNull().default({}),
 
     emailConfirmToken:   varchar('email_confirm_token', { length: 255 }),

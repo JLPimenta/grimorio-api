@@ -8,6 +8,7 @@ import { AUTH_COOKIE_NAME } from '../../../shared/constants/auth.constants';
 export interface JwtPayload {
     sub:   string;    // userId
     email: string;
+    tv?:   number;    // tokenVersion; ausente nos tokens anteriores à coluna
 }
 
 @Injectable()
@@ -28,7 +29,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     async validate(payload: JwtPayload) {
         const user = await this.userService.findById(payload.sub);
-        if (!user) throw new UnauthorizedException('Sessão inválida');
+        if (!user || (payload.tv ?? 0) !== user.tokenVersion) throw new UnauthorizedException('Sessão inválida');
         return user;   // Injetado no request como req.user
     }
 }
