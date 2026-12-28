@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {BackendSystemDefinition, CharacterCardData, SheetData} from './system.types';
 import {
-    asNumber, asText, buildDndCoreDefaults, dndCoreFields, int, list, proficiencyBonusForLevel, SkillSeed, text,
+    asNumber, asText, buildDndCoreDefaults, DND_CORE_PUBLIC_FIELDS, dndCoreFields, int, list, proficiencyBonusForLevel, SkillSeed, text,
 } from './dnd-common';
 
 /*
@@ -93,12 +93,22 @@ function buildCard(data: SheetData, level: number): CharacterCardData {
     };
 }
 
+/** Visíveis na ficha compartilhada. */
+const PUBLIC_FIELDS = [
+    ...DND_CORE_PUBLIC_FIELDS,
+    'class', 'species', 'subclass', 'background', 'xp',
+    'classFeatures', 'speciesTraits', 'feats',
+    'armorTraining', 'weaponTraining', 'toolTraining',
+    'personalityAndHistory', 'alignment', 'languages',
+];
+
 export {proficiencyBonusForLevel};
 
 export const dnd55Backend: BackendSystemDefinition = {
     id: 'dnd5_5e',
     schemaVersion: 1,
     buildDefaultData,
+    publicFields: PUBLIC_FIELDS,
     dataSchema: dataSchema as unknown as BackendSystemDefinition['dataSchema'],
     buildCard,
 };

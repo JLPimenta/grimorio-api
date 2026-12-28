@@ -33,10 +33,8 @@ export class AuthController {
 
     @Post('register')
     @Throttle({ default: { limit: 5, ttl: 60000 } })
-    async register(@Body() dto: RegisterDto, @Res({passthrough: true}) res: Response) {
-        const result = await this.authService.register(dto);
-        this.authCookieService.setAuthCookies(res, result.token);
-        return {user: result.user};
+    register(@Body() dto: RegisterDto) {
+        return this.authService.register(dto);
     }
 
     @Post('login')

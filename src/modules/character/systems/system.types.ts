@@ -49,6 +49,12 @@ export interface BackendSystemDefinition {
     buildDefaultData: () => SheetData;
 
     /**
+     * Campos de `data` que a ficha compartilhada por link pode mostrar.
+     * É uma lista de permissão: campo novo fica privado até entrar aqui.
+     */
+    publicFields: readonly string[];
+
+    /**
      * Valida o blob completo (já mesclado com o que estava salvo).
      * Chaves desconhecidas são descartadas, como o `whitelist` do
      * ValidationPipe fazia com o DTO antigo.

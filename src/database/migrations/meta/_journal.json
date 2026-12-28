@@ -43,6 +43,13 @@
       "when": 1793055637156,
       "tag": "0006_multi_system_envelope",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798474446658,
+      "tag": "0007_red_ironclad",
+      "breakpoints": true
     }
   ]
 }

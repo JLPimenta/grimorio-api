@@ -208,10 +208,23 @@ function buildCard(data: SheetData): CharacterCardData {
     };
 }
 
+/**
+ * Visíveis na ficha compartilhada. De fora, de propósito: equipment, money,
+ * notes, campaignNotes e customFields.
+ */
+const PUBLIC_FIELDS = [
+    'player', 'race', 'origin', 'class', 'deity', 'xp', 'downtimePoints',
+    'attributes', 'skills', 'hp', 'mp', 'defense', 'armor', 'shield',
+    'size', 'speed', 'proficiencies', 'attacks',
+    'raceOriginAbilities', 'classAbilities', 'spellcasting', 'spells',
+    'description', 'history',
+];
+
 export const tormenta20Backend: BackendSystemDefinition = {
     id: 'tormenta20',
     schemaVersion: 1,
     buildDefaultData,
+    publicFields: PUBLIC_FIELDS,
     dataSchema: dataSchema as unknown as BackendSystemDefinition['dataSchema'],
     buildCard,
 };

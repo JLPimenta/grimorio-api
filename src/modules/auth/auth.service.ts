@@ -9,6 +9,9 @@ import {RegisterDto} from './dto/register.dto';
 import {LoginDto} from './dto/login.dto';
 import {MailService} from '../mail/mail.service';
 
+const LOGIN_FAILED = 'Email ou senha incorretos, ou email ainda não confirmado. '
+    + 'Se você não recebeu a confirmação, use "Esqueceu sua senha?".';
+
 @Injectable()
 export class AuthService {
     private readonly googleClient: OAuth2Client;
@@ -32,6 +35,7 @@ export class AuthService {
         return this.jwtService.sign({
             sub: user.id,
             email: user.email,
+            tv: user.tokenVersion,
         });
     }
 
@@ -42,7 +46,11 @@ export class AuthService {
         };
     }
 
-    async register(dto: RegisterDto) {
+    /**
+     * A resposta é a mesma para email novo ou já cadastrado, e por isso o
+     * cadastro não abre sessão. Só o dono da caixa de entrada vê a diferença.
+     */
+    async register(dto: RegisterDto): Promise<{ message: string }> {
         await this.validateCaptcha(dto.captchaToken);
 
         const confirmToken = this.generateToken();
@@ -54,11 +62,12 @@ export class AuthService {
             confirmToken,
         );
 
-        this.mailService
-            .sendEmailConfirmation(user.email, user.name, confirmToken)
-            .catch(() => null);
+        const mail = user
+            ? this.mailService.sendEmailConfirmation(user.email, user.name, confirmToken)
+            : this.mailService.sendAccountExists(dto.email.toLowerCase());
+        mail.catch(() => null);
 
-        return this.buildResponse(user);
+        return {message: 'Verifique seu email para continuar.'};
     }
 
     async login(dto: LoginDto) {
@@ -66,13 +75,12 @@ export class AuthService {
 
         const user = await this.userService.findByEmail(dto.email);
 
-        if (!user) {
-            throw new UnauthorizedException('Email ou senha incorretos');
-        }
-
         const valid = await this.userService.validatePassword(user, dto.password);
-        if (!valid) {
-            throw new UnauthorizedException('Email ou senha incorretos');
+
+        // Uma única mensagem para todos os casos: separar "não confirmado" de
+        // "senha incorreta" revelaria se o email já tinha conta.
+        if (!user || !valid || !user.emailVerified) {
+            throw new UnauthorizedException(LOGIN_FAILED);
         }
 
         return this.buildResponse(user);
@@ -103,13 +111,21 @@ export class AuthService {
 
         // 1. Já tem conta Google vinculada?
         let user = await this.userService.findByGoogleId(googleId);
-        if (user) return this.buildResponse(user);
+        if (user) {
+            if (!user.emailVerified) user = await this.userService.claimUnverifiedAccount(user);
+            return this.buildResponse(user);
+        }
+
+        // Daqui em diante o email decide a conta: o Google precisa tê-lo verificado.
+        if (payload.email_verified !== true) {
+            throw new UnauthorizedException('O email desta conta Google não foi verificado.');
+        }
 
         // 2. Já tem conta com esse email? Vincula o Google
         user = await this.userService.findByEmail(email);
         if (user) {
             user = await this.userService.linkGoogleAccount(
-                user.id,
+                user,
                 googleId,
                 picture,
             );
