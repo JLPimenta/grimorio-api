@@ -1,13 +1,14 @@
-import {IsBoolean, IsOptional, IsString} from 'class-validator';
+import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { VALIDATION_MESSAGES as M } from '../../../shared/constants/validation.constants';
 
 export class GoogleAuthDto {
-    @IsString()
+    @IsString({ message: M.googleCredential })
     credential: string;
 
-    @IsBoolean()
+    @IsBoolean({ message: M.googleTerms })
     acceptTerms: boolean;
 
-    @IsString()
+    @IsString({ message: M.googleNonce })
     @IsOptional()
     nonce?: string;
 }

@@ -1,0 +1,2 @@
+- Após mudar o schema, gere a migration com `npm run db:generate`.
+- As fixtures em `__fixtures__/` são geradas pelo frontend; regenere-as a partir dele.

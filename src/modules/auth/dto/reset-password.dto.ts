@@ -1,13 +1,11 @@
-import {IsString, MinLength, Matches} from 'class-validator';
+import { IsString, Matches } from 'class-validator';
+import { PASSWORD_PATTERN, VALIDATION_MESSAGES as M } from '../../../shared/constants/validation.constants';
 
 export class ResetPasswordDto {
-    @IsString()
+    @IsString({ message: M.token })
     token: string;
 
-    @IsString()
-    @MinLength(8)
-    @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/, {
-        message: 'A senha deve conter pelo menos 8 caracteres, uma letra maiúscula, uma minúscula, um número e um caractere especial.',
-    })
+    @IsString({ message: M.password })
+    @Matches(PASSWORD_PATTERN, { message: M.password })
     newPassword: string;
 }

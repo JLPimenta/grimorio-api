@@ -1,11 +1,11 @@
-import {IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength} from 'class-validator';
+import {IsIn, IsNotEmpty, IsOptional, IsString, MaxLength} from 'class-validator';
+import {NAME_MAX_LENGTH, VALIDATION_MESSAGES as M} from '../../../shared/constants/validation.constants';
 import {SYSTEM_IDS} from '../systems/system.types';
 
 export class CreateCharacterDto {
-    @IsString()
-    @IsNotEmpty()
-    @MinLength(1)
-    @MaxLength(255)
+    @IsString({message: M.characterName})
+    @IsNotEmpty({message: M.characterName})
+    @MaxLength(NAME_MAX_LENGTH, {message: M.characterNameTooLong})
     name: string;
 
     /**
@@ -14,6 +14,6 @@ export class CreateCharacterDto {
      * não estão registrados.
      */
     @IsOptional()
-    @IsIn(SYSTEM_IDS as unknown as string[])
+    @IsIn(SYSTEM_IDS as unknown as string[], {message: M.system})
     system?: string;
 }
