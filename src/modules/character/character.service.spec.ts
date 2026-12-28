@@ -158,6 +158,36 @@ describe('CharacterService (envelope multi-sistema)', () => {
         expect(shared).not.toHaveProperty('userId');
         expect(shared.name).toBe('Thorin');
     });
+
+    it.each([
+        ['dnd5_5e', {
+            class: 'Mago', inventory: [{name: 'SEGREDO'}], attunedItems: [{name: 'SEGREDO'}],
+            coins: {cp: 0, sp: 0, ep: 0, gp: 777, pp: 0},
+            campaignNotes: [{content: 'SEGREDO'}], customFields: [{value: 'SEGREDO'}],
+        }],
+        ['dnd5e', {
+            class: 'Mago', treasure: 'SEGREDO', inventory: [{name: 'SEGREDO'}], attunedItems: [{name: 'SEGREDO'}],
+            coins: {cp: 0, sp: 0, ep: 0, gp: 777, pp: 0},
+            campaignNotes: [{content: 'SEGREDO'}], customFields: [{value: 'SEGREDO'}],
+        }],
+        ['tormenta20', {
+            class: 'Mago', notes: 'SEGREDO', money: {ts: 777, to: 0},
+            equipment: [{id: 'a', name: 'SEGREDO', quantity: 1, spaces: 1, worn: false, notes: ''}],
+            campaignNotes: [{content: 'SEGREDO'}], customFields: [{value: 'SEGREDO'}],
+        }],
+    ] as const)('ficha compartilhada de %s não envia os campos privados', async (system, patch) => {
+        const {id} = await service.create({name: 'Thorin', system}, 'u1');
+        const own = await service.update(id, {...patch, isShared: true}, 'u1');
+        const shared = await service.findShared(id);
+
+        expect(JSON.stringify(own)).toContain('SEGREDO');
+        expect(JSON.stringify(shared)).not.toMatch(/SEGREDO|777/);
+        expect(shared.class).toBe('Mago');
+        // Mesmo formato da ficha do dono: nenhum campo some.
+        expect(Object.keys(shared).sort()).toEqual(Object.keys(own).sort());
+        // O dono continua vendo tudo.
+        expect(JSON.stringify(await service.findOneForUser(id, 'u1'))).toContain('SEGREDO');
+    });
 });
 
 describe('CharacterService — Tormenta20', () => {

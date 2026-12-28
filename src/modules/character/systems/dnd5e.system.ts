@@ -1,6 +1,8 @@
 import {z} from 'zod';
 import {BackendSystemDefinition, CharacterCardData, SheetData} from './system.types';
-import {asNumber, asText, buildDndCoreDefaults, dndCoreFields, int, proficiencyBonusForLevel, SkillSeed, text} from './dnd-common';
+import {
+    asNumber, asText, buildDndCoreDefaults, DND_CORE_PUBLIC_FIELDS, dndCoreFields, int, proficiencyBonusForLevel, SkillSeed, text,
+} from './dnd-common';
 
 /*
  * D&D 5e (regras de 2014), pela ficha oficial traduzida (Biblioteca Élfica).
@@ -111,10 +113,19 @@ function buildCard(data: SheetData, level: number): CharacterCardData {
     };
 }
 
+/** Visíveis na ficha compartilhada. `treasure` fica de fora, com o inventário. */
+const PUBLIC_FIELDS = [
+    ...DND_CORE_PUBLIC_FIELDS,
+    'class', 'background', 'playerName', 'race', 'alignment', 'xp',
+    'personalityTraits', 'ideals', 'bonds', 'flaws', 'proficienciesAndLanguages',
+    'features', 'characteristics', 'appearance', 'backstory', 'alliesAndOrganizations',
+];
+
 export const dnd5eBackend: BackendSystemDefinition = {
     id: 'dnd5e',
     schemaVersion: 1,
     buildDefaultData,
+    publicFields: PUBLIC_FIELDS,
     dataSchema: dataSchema as unknown as BackendSystemDefinition['dataSchema'],
     buildCard,
 };

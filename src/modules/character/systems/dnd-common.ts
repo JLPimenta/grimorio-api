@@ -63,6 +63,16 @@ export function buildDndCoreDefaults(skills: SkillSeed[]): SheetData {
     };
 }
 
+/**
+ * Campos do núcleo visíveis na ficha compartilhada. De fora, de propósito:
+ * inventory, attunedItems, coins, campaignNotes e customFields.
+ */
+export const DND_CORE_PUBLIC_FIELDS = [
+    'abilities', 'skills', 'armorClass', 'hitPoints', 'hitDice', 'deathSaves',
+    'speed', 'size', 'heroicInspiration', 'weapons', 'spells', 'spellSlots',
+    'spellcastingAbility', 'bonuses',
+] as const;
+
 // ---------------------------------------------------------------------------
 // Schema
 // ---------------------------------------------------------------------------

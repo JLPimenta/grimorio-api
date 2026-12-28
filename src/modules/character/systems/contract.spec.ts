@@ -19,6 +19,13 @@ const STRIPPED_ON_PURPOSE: Record<string, string[]> = {
     dnd5_5e: ['initiative'],
 };
 
+/** Campos que a ficha compartilhada por link não envia. */
+const PRIVATE_FIELDS: Record<string, string[]> = {
+    dnd5_5e: ['inventory', 'attunedItems', 'coins', 'campaignNotes', 'customFields'],
+    dnd5e: ['inventory', 'attunedItems', 'coins', 'treasure', 'campaignNotes', 'customFields'],
+    tormenta20: ['equipment', 'money', 'notes', 'campaignNotes', 'customFields'],
+};
+
 const dir = join(__dirname, '__fixtures__');
 const fixtures = readdirSync(dir)
     .filter(f => f.endsWith('.frontend.json'))
@@ -44,6 +51,11 @@ describe('contrato frontend ↔ backend', () => {
 
         it('backend e frontend têm os mesmos campos default', () => {
             expect(Object.keys(system.buildDefaultData()).sort()).toEqual(Object.keys(expected).sort());
+        });
+
+        it('todo campo é público ou privado na ficha compartilhada, nunca indefinido', () => {
+            expect([...system.publicFields, ...PRIVATE_FIELDS[system.id]].sort())
+                .toEqual(Object.keys(system.buildDefaultData()).sort());
         });
 
         it('backend e frontend têm o mesmo catálogo de perícias', () => {

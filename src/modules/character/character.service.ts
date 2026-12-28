@@ -39,7 +39,15 @@ export class CharacterService {
             throw new NotFoundException('Ficha não encontrada ou não está compartilhada.');
         }
 
-        return this.present(character);
+        // Campo privado volta com o valor default, e não ausente: o formato da
+        // ficha continua completo para os clientes já instalados (app Android).
+        const system = resolveBackendSystem(character.system);
+        const sheet = this.present(character);
+        const shared: SheetData = system.buildDefaultData();
+        for (const key of system.publicFields) {
+            if (sheet[key] !== undefined) shared[key] = sheet[key];
+        }
+        return toWire({...character, schemaVersion: system.schemaVersion, data: shared});
     }
 
     async create(dto: CreateCharacterDto, userId: string): Promise<WireSheet> {
